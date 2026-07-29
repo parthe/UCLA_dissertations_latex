@@ -1,0 +1,14 @@
+CLAUDE.md
+.DS_Store
+source_papers/
+*.aux
+
+PhD/main.aux
+PhD/main.bbl
+PhD/main.blg
+PhD/main.fdb_latexmk
+PhD/main.fls
+PhD/main.lof
+PhD/main.log
+PhD/main.synctex.gz
+PhD/main.toc
