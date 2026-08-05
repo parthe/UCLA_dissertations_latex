@@ -1,4 +1,6 @@
 .DS_Store
+.claude
+.serena
 source_papers/
 *.aux
 
