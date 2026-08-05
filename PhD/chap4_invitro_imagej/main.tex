@@ -1,3 +1,234 @@
-\chapter{Automated Image Registration Method for In Vivo Confocal Micrscopy of the Corneal Sub-basal Nerve Plexus}
+\chapter{Automatic Estimation of Limbal Stem Cell Densities in Cultured Epithelial
+Cell Microscopy Imaging}
+\label{ch:invitro_imagej}
 
-\replace{Add text here}
+\section{Introduction}
+\label{sec:ch4-introduction}
+Limbal stem cell deficiency (LSCD) is a progressive corneal disease that renders the corneal epithelium unable to repair itself, which can lead to the eventual loss of vision \cite{puangsricharern_cytologic_1995,dua_limbal_2000,deng_global_2019}. The pathogenesis of the disease is characterized by a loss of functional stem cells required for the repopulation of the corneal epithelium, which can be caused by either genetic or environmental factors. Advances in technology have allowed for the growth of limbal stem cells ex-vivo for the purposes of transplantation. One potential treatment being explored is the use of cultivated autologous limbal stem cells (cLSC) as a potential treatment for limbal stem cell deficiency \cite{clinicaltrials_stem_2019}. In this process, a 2x2 mm piece of limbal tissue is removed from the patient's healthy eye and placed on denuded amniotic membrane and cultured until it reaches a transplantable size. The cultivated outgrowth can then be transplanted onto the diseased eye, potentially restoring vision.
+
+One metric to determine the quality of these cultivated cells is cell density. The current quantification method requires experts to manually count cells to calculate densities, a process that is time-consuming and has high inter-observer variability. The current process control procedure requires a researcher to manually select a region within a microscopy image of the explant and mark all cell centers within the selection. This process is time consuming, taking several minutes for each selected region, and inter-rater variability is high. The process of training new readers can take several months to reach adequate proficiency and does not eliminate the effects of inter-rater variability. An automated tool could potentially decrease the time required to evaluate these cell cultures as well as removing the variability between assessors.
+
+Several previous studies have focused on the problem of automatically detecting and counting cells from histology images. Hirose et al., developed a deep learning algorithm that uses a Kalman filter for performing quality control and standardization on keratinocyte stem cell cultures \cite{hirose_label-free_2021}. This algorithm is designed to follow the development of stem cell cultures over time and to differentiate these cells non-stem cell colonies based on the spatial and velocity information of cells. He et al., created a general cell counting algorithm for microscopy images using convolutional neural networks (CNNs) \cite{he_deeply-supervised_2021}. This model was trained on four datasets: synthetic bacterial cells, bone marrow cells, colorectal cancer cells, and human embryonic stem cells. Similarly, Kumar et al., participated in a challenge to create a generalized cell segmentation algorithm that worked across organ systems \cite{kumar_multi-organ_2020}. This challenge consisted of seven organ systems with annotations of over 20,000 individual cells. The deep learning methods proposed in these studies have great potential, but also require substantial amounts of training data in order to learn effectively, which can be impractical in some medical domains \cite{razzak_deep_2017}. The limited amount of data available for the current problem of limbal stem cell deficiency led us to approach the problem using more traditional image analysis methods.
+
+In this study, we created an algorithm for automatically estimating cell density of cultured limbal stem cells. This algorithm has been implemented as a plugin for the image processing software ImageJ so that it can be utilized in the current clinical workflow \cite{abramoff_image_2004}. The algorithm analyzes user-selected regions of interest, detects cell centers within the image, and provides cell locations and density estimates. We tested this algorithm on a dataset of 342 microscopy images and compared its performance against multiple human annotators who ranged from trainees to experienced experts. The goal of this study is to demonstrate that an automated tool can produce cell density estimations that align with human graders, which could potentially be integrated into a clinical workflow.
+
+\section{Methods}
+\label{sec:ch4-methods}
+
+\subsection{Dataset}
+A dataset of 342 microscopy cell morphology images was collected from cultivated limbal stem cells used for either qualification or transplantation during routine clinical practice at the UCLA Medical Center. All of these images were evaluated by a single expert (MR) as part of standard clinical evaluation. For each image, the expert defined a 200x200 pixel representative region that had high image quality that could be used for annotation. The expert then chose pixel locations that corresponded to the center of the cells, which were saved as image coordinates. The 200 x 200 regions were used as the input for our method, and coordinates as well as the total number of cells detected were used as labels for the image. Of these images, 20\% (68 images) were held out as a development set and the remaining 80\% (274 images) were used for evaluation.
+
+In order to evaluate the consistency of these annotations, a second expert (SG) regraded a subset of the evaluation set consisting of 62 images. In addition, two trainees in the lab who have some experience in manual cell detection regraded small subsets of the evaluation set (8 images each) in order to investigate the effect of experience on annotation performance.
+
+\begin{figure}[htbp]
+\centering
+    \begin{subfigure}[t]{0.45\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{chap4_invitro_imagej/figures/pipeline_a.jpg}
+        \caption{Contrast is initially enhanced and the image is converted to grayscale}
+        \label{fig:ch4-pipeline-a}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.45\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{chap4_invitro_imagej/figures/pipeline_b.jpg}
+        \caption{Adaptive thresholding is used to find boundaries}
+        \label{fig:ch4-pipeline-b}
+    \end{subfigure}
+
+    \vspace{1em}
+
+    \begin{subfigure}[t]{0.45\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{chap4_invitro_imagej/figures/pipeline_c.jpg}
+        \caption{Connected components are eroded and small regions are removed}
+        \label{fig:ch4-pipeline-c}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.45\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{chap4_invitro_imagej/figures/pipeline_d.jpg}
+        \caption{The centroid of each connected component is then considered a cell location (blue) and compared with manual annotations (red)}
+        \label{fig:ch4-pipeline-d}
+    \end{subfigure}
+\caption{Analysis pipeline for detecting cell locations from a microscopy image.}
+\label{fig:ch4-pipeline}
+\end{figure}
+
+\subsection{Algorithm}
+The goal of the algorithm is to take an image as input and provide a list of cell center coordinates and cell density estimation. The algorithm applies a thresholding method optimized for color range, color intensity, and size of candidate regions. The algorithm is designed to provide candidate points to a plugin which then allows the user to make manual adjustments, recalculate cell densities, and output lists of points. Our approach is to detect the boundaries of cells in the regions of interest and count the number of cells based on identified centroids.
+
+The Auto-Contrast function included with ImageJ is used as a preprocessing step to adjust image contrast. We further enhance the contrast between cell boundaries and cell content by combining the red and green channels of the image with an adjustable proportion. Adaptive thresholding is applied to detect the cell boundaries and a dilation filter is used to fill the gap in disconnected cell boundaries (Figure~\ref{fig:ch4-pipeline}) \cite{bradley_adaptive_2007}. We defined the cell contents as the complementary region of the cell boundaries and cell contents that fall below an adjustable threshold are filtered out.
+
+Cell boundaries can occasionally appear ambiguous and may not be perfectly detected. Two distinct cell regions may be incorrectly combined due to the undetected cell boundaries. To address the issue, we split the cell regions by restricting the geodesic distance between any two points in one cell region to not exceed a defined threshold. Specifically, we choose an edge point in the cell contents and gather all points, and those with distances to the edge point calculated by the fast marching method less than the threshold are defined as a new cell region. The process is repeated recursively until the restriction is satisfied. Cell centroids are calculated by averaging the locations of all points belonging to a particular cell and the number of cells is counted for each selected region of interest.
+
+\subsection{Linear Correction}
+A potential weakness of the algorithm is to have systematic bias where it consistently over- or undercounts relative to human evaluators. A simple way to explore this possibility and potentially compensate for it would be to apply a correction to the overall cell counts. Here, linear regression was applied to the development set to determine the linear trend between the algorithm output and the primary grader. This linear trend was then used to adjust the algorithm cell counts in the evaluation set, which could compensate for bias in the cell detection methodology.
+
+\subsection{Plugin}
+The algorithm itself integrates with an ImageJ plugin to provide a familiar workflow for users. For each image selection, the plugin runs a Python subprocess to call the algorithm on that image. The algorithm then outputs a set of x- and y-coordinates which correspond to detected cell centers, which the plugin plots as an overlay in ImageJ. The plugin then provides an interface for the user to add, remove, and modify the points in the image and then export them to a spreadsheet. Finally, the plugin uses the size of the image and the cell count to provide a cell density estimation to the user. In this analysis, we aim to analyze the algorithm's ability to detect cells and estimate cell density without user intervention. We therefore disabled the user modification interface and directly output the cell counts and coordinates.
+
+\subsection{Evaluation}
+Evaluation of the algorithm's output was evaluated in two main ways. The first was to evaluate the number of cells detected, which is the metric used in the standard clinical workflow. The second method is to evaluate how well the cell locations produced by the algorithm aligned with the manually annotated locations. In each case, the cell counts and locations determined by the primary grader were considered the true labels. Performance of the model was then compared against the recounts performed by the three additional evaluators (Figure~\ref{fig:ch4-readers}).
+
+\begin{figure}[htbp]
+\centering
+    \begin{subfigure}[t]{0.3\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{chap4_invitro_imagej/figures/er_self.png}
+        \caption{Manual annotations marked by trainee}
+        \label{fig:ch4-readers-a}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.3\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{chap4_invitro_imagej/figures/er_mr.png}
+        \caption{Manual annotations marked by expert grader}
+        \label{fig:ch4-readers-b}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.3\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{chap4_invitro_imagej/figures/er_alg.png}
+        \caption{Automated annotations marked by algorithm}
+        \label{fig:ch4-readers-c}
+    \end{subfigure}
+
+    \vspace{1em}
+
+    \begin{subfigure}[t]{0.3\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{chap4_invitro_imagej/figures/sg_self.png}
+        \caption{Manual annotations marked by second expert grader}
+        \label{fig:ch4-readers-d}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.3\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{chap4_invitro_imagej/figures/sg_mr.png}
+        \caption{Manual annotations marked by primary expert grader}
+        \label{fig:ch4-readers-e}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.3\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{chap4_invitro_imagej/figures/sg_alg.png}
+        \caption{Automated annotations marked by algorithm}
+        \label{fig:ch4-readers-f}
+    \end{subfigure}
+\caption{Comparison of annotations between multiple readers on grayscale images.}
+\label{fig:ch4-readers}
+\end{figure}
+
+Cell counts across images were compared to expert values using mean absolute error (MAE). In addition, Pearson's correlation coefficients were used to determine the correlation between the cell counts determined by the algorithm and graders. Statistical significance was determined using Wilcoxon signed-rank tests with an alpha value of 0.05.
+
+To examine cell location accuracy, we used a modified implementation of the Dice--Sørensen coefficient \cite{sorensen_method_1948}.
+
+\begin{equation}
+D = \frac{2TP}{2TP+FP+FN}
+\label{eq:ch4-dice}
+\end{equation}
+
+Where TP represents true positives, FP represents false positives, and FN represents false negatives. Because it is unlikely that the individual pixels provided for cell annotations would align exactly, the Dice coefficient is modified to allow for some variation. Cell locations determined by the algorithm were considered a TP if they were within a specified radius of the primary grader's annotation. FN referred to the number of the primary grader's annotations that were not matched with any of the algorithm's cell locations. A radius of 5 pixels ($\sim$3.6 \textmu m) was used because it is approximately equal to the average expected cell radius. The sensitivity of this metric to the radius used was explored using sensitivity analysis where values of 5, 10, and 20 pixels were used.
+
+\section{Results}
+\label{sec:ch4-results}
+The automatic cell detection algorithm produced an average cell count of 96.2 cells per image compared to 92.3 produced by the primary grader (Table~\ref{tab:ch4-primary}). The MAE across cells was 16.0, meaning that on average the error for an individual cell was off by approximately 17\%. This value dropped to 15.1 when linear regression was used to adjust cell counts, which was not statistically significant (p=0.29). The automatic cell counts were highly correlated with the manual cell counts with a correlation coefficient of 0.778 (Figure~\ref{fig:ch4-scatter}). Dice scores for cell locations were relatively modest with an average score of 0.273.
+
+\begin{table}[htbp]
+\caption{Performance of the algorithm compared to the main grader in terms of mean absolute error (MAE), correlation, and Dice score. Algorithm* refers to the algorithm after applying linear correction to the cell counts.}
+\label{tab:ch4-primary}
+\centering
+\begin{tabular}{|l|c|c|c|c|}
+\hline
+ & \textbf{Cell Count} & \textbf{MAE} & \textbf{Correlation} & \textbf{Dice} \\ \hline
+\textbf{\makecell[l]{MR \\ (n=273)}} & \makecell{92.3 \\ (28.9)} & N/A & N/A & N/A \\ \hline
+\textbf{Algorithm} & \makecell{96.2 \\ (30.4)} & 16.0 & 0.778 & \makecell{0.273 \\ (0.088)} \\ \hline
+\textbf{Algorithm*} & \makecell{94.7 \\ (21.3)} & 15.1 & 0.778 & N/A \\ \hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.7\textwidth]{chap4_invitro_imagej/figures/fig2.png}
+\caption{Scatterplot of cell counts by the expert grader (MR) and the algorithm (ALG). Points are shaded based on the individual images' Dice scores.}
+\label{fig:ch4-scatter}
+\end{figure}
+
+In the subset that was reanalyzed by another grader with a high level of experience, the second grader found slightly higher cell counts (129.2 vs. 114.1, Table~\ref{tab:ch4-second-grader}). The MAE of between the two graders was 18.4 and there was high correlation between the two sets of cell counts (r=0.806). There was no significant difference in the MAE produced by the second grader and the automatically generated cell counts either with correction (17.9, p=0.4) or without (19.87, p=0.9, Figure~\ref{fig:ch4-scatter-pair}).
+
+The correlation between the two graders was higher than that between the algorithm and primary grader (r=0.642), but the difference was not statistically significant (p=0.06). There was a significant difference between the Dice scores with the second grader significantly outperforming the algorithm (p\textless0.01).
+
+\begin{table}[htbp]
+\caption{Performance of the second expert grader compared to the algorithm on a subset of the images in terms of cell count, mean absolute error (MAE), correlation, and dice score. Bold values indicate significantly higher values. Algorithm* refers to the algorithm after applying linear correction to the cell counts.}
+\label{tab:ch4-second-grader}
+\centering
+\begin{tabular}{|l|c|c|c|c|}
+\hline
+ & \textbf{Cell Count} & \textbf{MAE} & \textbf{Correlation} & \textbf{Dice} \\ \hline
+\textbf{\makecell[l]{MR \\ (n=62)}} & \makecell{114.1 \\ (27.3)} & N/A & N/A & N/A \\ \hline
+\textbf{SG} & \makecell{129.2 \\ (30.0)} & 18.4 & 0.806 & \textbf{\makecell{0.333 \\ (0.089)}} \\ \hline
+\textbf{Algorithm} & \makecell{126.5 \\ (14.8)} & 19.9 & 0.642 & \makecell{0.272 \\ (0.06)} \\ \hline
+\textbf{Algorithm*} & \makecell{115.9 \\ (10.4)} & 17.9 & 0.642 & N/A \\ \hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+    \begin{subfigure}[t]{0.7\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{chap4_invitro_imagej/figures/fig3a.png}
+        \caption{Scatterplot between the cell counts by the primary grader (MR) and the algorithm.}
+        \label{fig:ch4-scatter-pair-a}
+    \end{subfigure}
+
+    \vspace{1em}
+
+    \begin{subfigure}[t]{0.7\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{chap4_invitro_imagej/figures/fig3b.png}
+        \caption{Scatterplot between the cell counts by the two graders (MR and SG)}
+        \label{fig:ch4-scatter-pair-b}
+    \end{subfigure}
+\caption{Scatterplots of image cell counts between the primary grader (MR) and the algorithm (Alg) and second grader (SG). Points are shaded based on the individual images' Dice scores.}
+\label{fig:ch4-scatter-pair}
+\end{figure}
+
+The two trainees produced an average cell count of 90.8 compared to 70.2 annotated by the expert (Table~\ref{tab:ch4-trainees}). Their cell counts had a MAE of 22.9 and a low correlation with the expert values (0.078). The automated cell counts by the algorithm with and without linear correction had significantly better MAE (p=0.02 and p=0.005, respectively) and correlation (0.778, p=0.01) values. The Dice score for the trainee annotations was higher on average (0.379 vs. 0.314), but the difference was not statistically significant (p=0.07).
+
+\begin{table}[htbp]
+\caption{Performance of the two trainees compared to the algorithm on a subset of the images in terms of cell count, mean absolute error (MAE), correlation, and dice score. Bold values indicate significantly higher values. Algorithm* refers to the algorithm after applying linear correction to the cell counts.}
+\label{tab:ch4-trainees}
+\centering
+\begin{tabular}{|l|c|c|c|c|}
+\hline
+ & \textbf{Cell Count} & \textbf{MAE} & \textbf{Correlation} & \textbf{Dice} \\ \hline
+\textbf{\makecell[l]{MR \\ (n=16)}} & \makecell{70.2 \\ (7.9)} & N/A & N/A & N/A \\ \hline
+\textbf{ER+RC} & \makecell{90.8 \\ (16.2)} & 22.9 & 0.078 & \makecell{0.379 \\ (0.110)} \\ \hline
+\textbf{Algorithm} & \makecell{78.0 \\ (7.1)} & \textbf{8.4} & \textbf{0.778} & \makecell{0.314 \\ (0.099)} \\ \hline
+\textbf{Algorithm*} & \makecell{81.9 \\ (4.9)} & \textbf{11.8} & \textbf{0.778} & N/A \\ \hline
+\end{tabular}
+\end{table}
+
+The magnitude of the Dice values is highly dependent on the radius used for determining associated annotations. To demonstrate this relationship, this radius was varied between 5 and 20 pixels and the Dice score was calculated between the automatic annotations and the primary grader over the full dataset. When increasing the threshold radius to values of 5, 10, and 20 pixels, the corresponding Dice scores were 0.273, 0.619, and 0.791, respectively. Both of these increases were statistically significant (p\textless0.01).
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.55\textwidth]{chap4_invitro_imagej/figures/fig4.png}
+\caption{Boxplots of the Dice scores when varying the radius between 5 and 20 pixels.}
+\label{fig:ch4-dice-radius}
+\end{figure}
+
+\section{Discussion}
+\label{sec:ch4-discussion}
+The automated tool for cell density estimation was able to detect cell counts comparable to human graders. When compared to a highly experienced expert, the automated tool was able to achieve almost identical results in terms of MAE, although with lower correlation. This result suggests that the human grader may have had systematic differences in their grading, but maintained similar trends whereas the automated tool had less of a systematic bias but more variation between images. Compared to trainees, the automated tool performed significantly better in cell density estimation in terms of both MAE and correlation. This performance demonstrates the feasibility of automating the cell density estimation process.
+
+Across all human graders, the automated tool had lower performance in terms of Dice coefficient. This result shows that while it was possible to accurately determine the cell density, the actual locations chosen by the tool were not aligned closely with human graders. This discrepancy can be explained in part by the fact that the algorithm was using different factors to determine the cell location than humans. When experts manually annotate cells, they will place their marker on the nucleus whenever it is visible. The algorithm instead segments the full cell and then chooses the center of mass, which is not necessarily the location of the nucleus. This center of mass is also dependent on cell boundary segmentation, which is often unclear and difficult to define precisely. Future versions of the algorithm may instead attempt to find cell nuclei for this task, which would likely result in more accurate localization.
+
+When the radius used for Dice calculation was increased to 20 pixels, the Dice score for the algorithm increased significantly. An increase is expected as increasing the radius will increase the number of true positives while decreasing the number of false positives and false negatives. However, the magnitude of the changes shows that many of the cell locations chosen by the algorithm were between 5 and 10 pixels away from the locations annotated by the expert. Many of these annotations are likely detecting the same cells, but have annotations on a different part of the cell. This result may suggest that 5 pixels was overly conservative. Having a threshold that is too high can result in overestimating the performance of the model, however. Also, the fact that the cell locations chosen by the algorithm did not align with manual locations suggests that the algorithm does not produce locations that are intuitive, which could decrease its utility. Future work will include collecting a larger labelled dataset that will allow for using machine learning to learn the characteristics that human graders use for assigning cell labels.
+
+The algorithm presented here was implemented as a plugin for the ImageJ image analysis platform. The tool is designed to provide initial estimations of cell density and cell locations, but also provides the option for the user to manually add, remove, or adjust cell locations. For the analysis performed here, this option was removed and the estimations provided by the plugin were returned as the final output. The results are therefore a lower bound on the values that can be produced by the tool. In a practical application, there will be a trade-off between the amount of time the user spends adjusting the algorithm output and the concordance between the annotations created and those that would have been created manually. Due to the modular nature of the plugin, it is highly adaptable to future directions, including the possibility of integrating an algorithm that would enable a similar workflow for calculating cell densities for in vivo confocal microscopy imaging. Future work will include a prospective study to evaluate the tool's ease of use and its effect on speed and repeatability of cell density calculations in a clinical workflow.
+
+\section{Conclusion}
+\label{sec:ch4-conclusion}
+We have developed a method that is able to automatically detect cell locations and produce cell density estimations from microscopy images. The algorithm's cell density estimation is comparable to expert labels, which demonstrates its clinical utility. This method is implemented as an ImageJ plugin, which fits into the current clinical workflow and allows for automatic or semiautomatic cell density estimation. Future work will implement machine learning to provide cell locations that align more closely with those created by manual annotation.

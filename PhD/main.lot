@@ -1,0 +1,12 @@
+\addvspace {10\p@ }
+\addvspace {10\p@ }
+\addvspace {10\p@ }
+\addvspace {10\p@ }
+\contentsline {table}{\numberline {4.1}{\ignorespaces Performance of the algorithm compared to the main grader in terms of mean absolute error (MAE), correlation, and Dice score. Algorithm* refers to the algorithm after applying linear correction to the cell counts.}}{12}{table.caption.7}%
+\contentsline {table}{\numberline {4.2}{\ignorespaces Performance of the second expert grader compared to the algorithm on a subset of the images in terms of cell count, mean absolute error (MAE), correlation, and dice score. Bold values indicate significantly higher values. Algorithm* refers to the algorithm after applying linear correction to the cell counts.}}{13}{table.caption.9}%
+\contentsline {table}{\numberline {4.3}{\ignorespaces Performance of the two trainees compared to the algorithm on a subset of the images in terms of cell count, mean absolute error (MAE), correlation, and dice score. Bold values indicate significantly higher values. Algorithm* refers to the algorithm after applying linear correction to the cell counts.}}{15}{table.caption.11}%
+\addvspace {10\p@ }
+\addvspace {10\p@ }
+\addvspace {10\p@ }
+\addvspace {10\p@ }
+\addvspace {10\p@ }

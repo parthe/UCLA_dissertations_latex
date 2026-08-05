@@ -17,7 +17,7 @@
 \usepackage[T1]{fontenc}
 \usepackage{url}
 \usepackage{ifthen}
-\usepackage{cite}
+% \usepackage{cite}         % conflicts with natbib (loaded in main.tex) -- do not reintroduce
 \usepackage{scalerel}
 
 \usepackage{imakeidx}       % hyperlinks in contents page
@@ -48,7 +48,12 @@
 \usepackage{sidecap}
 \usepackage{graphicx}
 
-%\usepackage{subcaption}
+\usepackage{subcaption}     % subfigure environments; replaces subfig/\subfloat
+
+% table support for migrated paper chapters
+\usepackage{multirow}       % \multirow
+\usepackage{makecell}       % \makecell -- line breaks inside cells
+\usepackage{array}          % >{...} column prefixes
 
 % coloring
 \usepackage[normalem]{ulem} % provides strikeout command \sout

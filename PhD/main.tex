@@ -1,19 +1,103 @@
+% \DocumentMetadata{
+%   lang        = en-US,         % English for screen readers
+%   pdfstandard = ua-2,          % Universal Accessibility standard
+%   pdfstandard = a-4f,          % Archival standard
+%   tagging     = on,            % Tagging enabled for screen readers
+%   tagging-setup = {math/setup=mathml-SE} 
+% }
+
 \documentclass[12pt, twoside]{report}
 \usepackage{aux_files/macros}
+\usepackage{natbib}
+\usepackage{enumitem}
+\usepackage{setspace}
+\doublespacing
+
 \input{aux_files/formatting}
+
+% --- Smaller, tighter chapter titles (report.cls, no titlesec needed) ---
+\makeatletter
+\AtBeginDocument{%
+  % Numbered chapters
+  \def\@makechapterhead#1{%
+    \vspace*{36pt}%
+    {\centering\Large
+      \normalfont\bfseries
+      \MakeUppercase{CHAPTER \thechapter}\par
+      \vspace{12pt}%
+      {\fontsize{18}{18}\selectfont
+        \setlength{\parskip}{0pt}%
+        \setlength{\parindent}{0pt}%
+        \begin{minipage}{0.9\textwidth}\centering #1\end{minipage}\par
+      }%
+      \vskip 28pt%
+    }%
+  }%
+  % Unnumbered chapters (Abstract, Acknowledgments, TOC heading, etc.)
+  \def\@makeschapterhead#1{%
+    \vspace*{36pt}%
+    {\centering
+      \normalfont\bfseries
+      {\fontsize{20}{18}\selectfont
+        \setlength{\parskip}{0pt}\setlength{\parindent}{0pt}%
+        \begin{minipage}{0.9\textwidth}\centering #1\end{minipage}\par
+      }%
+      \vskip 28pt%
+    }%
+  }%
+}
+\makeatother
+
 
 \begin{document}
 
 \include{aux_files/front_matter}
 
-\include{chap_introduction/main}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%                 CHAPTER 1: INTRODUCTION
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\include{chap1_introduction/main}
 
-\include{chap_experiments/main}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%                 CHAPTER 2: BACKGROUND
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\include{chap2_background/main}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%                 CHAPTER 3
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\include{chap3_ivcm_registration/main}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%                 CHAPTER 4
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\include{chap4_invitro_imagej/main}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%                 CHAPTER 5
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\include{chap5_transition/main}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%                 CHAPTER 6
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\include{chap6_invitro_cellpose/main}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%                 CHAPTER 7
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\include{chap7_p63_cellpose/main}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%                 CHAPTER 8: CONCLUSIONS
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\include{chap8_conclusions/main}
 
 \include{chap_appendix/main}
 
-
-\bibliographystyle{plain}
+\chapter*{Bibliography}
+\addcontentsline{toc}{chapter}{Bibliography}
+\bibliographystyle{unsrtnat}
 \bibliography{aux_files/ref}
 
 \end{document}
