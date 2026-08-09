@@ -8,7 +8,9 @@
 
 \documentclass[12pt, twoside]{report}
 \usepackage{aux_files/macros}
-\usepackage{natbib}
+\usepackage{csquotes}
+\usepackage[backend=biber,style=numeric,sorting=none,giveninits=true,maxbibnames=99]{biblatex}
+\addbibresource{aux_files/ref.bib}
 \usepackage{enumitem}
 \usepackage{setspace}
 \doublespacing
@@ -95,9 +97,8 @@
 
 \include{chap_appendix/main}
 
-\chapter*{Bibliography}
-\addcontentsline{toc}{chapter}{Bibliography}
-\bibliographystyle{unsrtnat}
-\bibliography{aux_files/ref}
+% heading=bibintoc emits the chapter heading AND its ToC entry together, so the two
+% cannot drift onto different pages. Do not add a manual \chapter*/\addcontentsline.
+\printbibliography[heading=bibintoc,title={Bibliography}]
 
 \end{document}

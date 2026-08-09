@@ -7,6 +7,8 @@ source_papers/
 PhD/main.aux
 PhD/main.bbl
 PhD/main.blg
+PhD/main.bcf
+PhD/main.run.xml
 PhD/main.fdb_latexmk
 PhD/main.fls
 PhD/main.lof

@@ -1,4 +1,352 @@
-\chapter{Automated Image Registration Method for In Vivo Confocal Microscopy of the Corneal Sub-basal Nerve Plexus}
+\chapter{Automated Image Registration Method for In Vivo Confocal Microscopy of the
+Corneal Sub-basal Nerve Plexus}
 \label{ch:ivcm_registration}
 
-\replace{Add text here}
+\section{Introduction}
+\label{sec:ch3-introduction}
+Limbal stem cells (LSCs) are adult stem cells located at the limbus, the junction between the cornea and the sclera, which maintain the continuous renewal and wound healing of the corneal epithelium \cite{tseng_concept_1989}. Maintaining corneal epithelial homeostasis requires proper self-renewal and proliferation of LSCs. Without self-renewal, conjunctival epithelial cells invade the corneal surface, defining limbal stem cell deficiency (LSCD) \cite{deng_characterization_2012}. This corneal disease can result in debilitating clinical symptoms including ocular pain, irritation, burning, and loss of vision, potentially leading to blindness \cite{le_diagnosis_2018,deng_global_2019}.
+
+Recent guidelines recommend additional tests including multi-modal anterior segment imaging and molecular testing. In vivo imaging including in vivo laser scanning confocal microscopy (IVCM) and anterior-segment optical coherence tomography (AS-OCT) are quantitative methods used to stage LSCD. Impression cytology is the most used diagnostic for diagnosis confirmation \cite{deng_global_2019,le_biomarkers_2022}. IVCM is a high-resolution microscopy method that can capture serial images at varying depths of the cornea and limbus \cite{deng_characterization_2012}. Images can be acquired as a series of 40 scans at a 2 \textmu m depth interval. The sub-basal nerve plexus, located beneath the basal epithelium, can be captured readily. Biomarkers of LSC function quantified from IVCM include central corneal basal cell density, cell morphology, and sub-basal nerve density (SND), which correlate with disease severity \cite{le_biomarkers_2022}. Recently, neurotrophic keratopathy has been shown to co-exist with LSCD as evidenced by a strong correlation of the decline in corneal sensation with the reduction of SND among other sub-basal nerve parameters \cite{niruthisard_co-existence_2024}. Quantification is mostly manually performed from a single scan chosen among the 40 epithelial Z-scans that best represents the central cornea basal epithelial cell layer and sub-basal nerve layer, respectively. Limiting the quantification to a single scan appears to underestimate the true sub-basal nerve density. Manual scan selection and quantification also induce observer variability in SND quantification.
+
+Movements and distortions between scans limit alignment between images, hence the need for registration. Distortions present in individual IVCM scans can generally be explained by compression artifacts from the lens inherent to in vivo imaging and motion artifacts resulting from eye movements during image acquisition which cannot be suppressed, even with good patient compliance \cite{stoddard-bennett_three-dimensional_2024,allgeier_image_2011}.
+
+Manual 3D registration of volume scans has shown improvement in quantifying SND \cite{stoddard-bennett_three-dimensional_2024}. The current approach for registering scans relies on a human reader to manually identify key points in subsequent images in a series, and apply affine transformations to each individual scan to generate a projection \cite{stoddard-bennett_three-dimensional_2024}. This manual process is time-consuming and introduces inter-observer variability. Moreover, sub-basal nerve density decreases with increasing disease severity, which reduces the number of consistent landmarks across depths making manual image registration challenging \cite{stoddard-bennett_three-dimensional_2024,chuephanich_characterization_2017,li_quantitative_2019}. Automated registration of the sub-basal nerve in a 3D volume scan could potentially reduce all these limitations and enable more accurate and time-efficient assessment of SND.
+
+The current study aimed to develop a fully automated method for image registration of IVCM images that combines phase correlation and homography matrices to register IVCM volume scans using non-affine transformations. The registered volume scans are used to generate an image projection, allowing for more accurate assessment of SND than existing manual methods.
+
+\section{Methods}
+\label{sec:ch3-methods}
+
+\subsection{Data Acquisition}
+In Vivo Confocal Microscopy volume scans of the central corneal epithelium of patients clinically presenting with LSCD and from patients without any ocular disease (control group) were acquired using the HRT III with the Rostock cornea module (Heidelberg Engineering GmBH, Germany) from January 2009 to May 2023. The imaging was performed at Stein Eye Institute, University of California, Los Angeles (UCLA IRB \#10-001601, \#19-001056, and \#24-001047). Appropriate consent was obtained from study subjects per IRB protocol. The study was compliant with HIPAA regulations and adhered to the Declaration of Helsinki.
+
+Each volume scan comprised 40 grayscale 400 $\times$ 400 \textmu m (384 $\times$ 384 pixel) scans performed every 2 \textmu m from the superficial corneal epithelial layer down to the anterior corneal stroma. A subset of these scans localized around the sub-basal nerve layer was selected for manual registration. The dataset is composed of 122 IVCM volume scans, each of which was manually registered by one of two trained readers. Volume scans were registered using the TrakEM2 plugin for Fiji according to a previously published semi-automated protocol \cite{stoddard-bennett_three-dimensional_2024,cardona_trakem2_2012,schindelin_fiji_2012}. Volume scans were aligned with 1000 maximum iterations and optimized for rigid transformation. When a maximum alignment error exceeded 20 pixels, errors were corrected by manually aligning layers with a minimum of five landmarks.
+
+\subsection{Automated Image Registration Algorithm}
+The automated image registration algorithm uses a volume scan consisting of up to 40 Z-scans as the input. The series of images are first aligned by phase correlation followed by homography transformation depending on a calculated threshold. Using the first image in the volume as a reference, the algorithm iterates over unaligned images beginning from the second image.
+
+A 2D image projection is created by selecting the maximum pixel value across the entire registered volume scan at each pixel $x, y$. Zero-padding is used to make the transformed scans the same size, resulting in a single grayscale projection. Figure~\ref{fig:ch3-pipeline} provides an example of an image projection and illustrates the utility of the projection in identifying continuous nerve fibers across scans within a given volume. These images can also be saved as a registered image volume, allowing 3D manipulation across the z-axis.
+
+% FIGURE 1 PLACEHOLDER.
+% The source .docx embeds this diagram as a 16 MB EMF (word/media/image1.emf), which
+% LaTeX cannot include. The loose Figure1.png export in source_papers/ is only
+% 376x207 px -- far too coarse for print. Re-export the diagram as PDF or SVG from
+% whatever produced it (PowerPoint/Illustrator), drop it in figures/, and replace the
+% framed box below with \includegraphics.
+\begin{figure}[htbp]
+\centering
+\framebox[0.9\textwidth]{\parbox[c][2.6in][c]{0.85\textwidth}{\centering
+  \replace{Figure 1 placeholder --- re-export the registration pipeline diagram
+  as PDF/SVG and replace this box. Source is a 16 MB EMF inside the AMIA .docx.}}}
+\caption{Diagram outlining the registration process on a subset of z-scans. Beginning with an unregistered volume scan, the algorithm determines whether to use an untransformed image, the phase correlation approach, or the homography transform approach to deform z-scans to generate a registered volume. The maximum pixel value at each point $(x, y)$ in the image stack of registered z-scans is selected for the image projection.}
+\label{fig:ch3-pipeline}
+\end{figure}
+
+\subsubsection{Phase Correlation}
+The phase correlation approach identifies translational shifts that occur between two images by applying the Fourier shift theorem, which states that a translational shift between two similar images results in a translational shift in the Fourier frequency domain \cite{kuglin_phase_1975}. The detected phase shift can then be used to apply a translation, aligning the second image back with the first. The OpenCV implementation of phase correlation is used to estimate this translational shift between the two images, and an affine transformation is used to align the second image with the first \cite{bradski_opencv_2000}.
+
+Given two source images as arrays, a Hanning window is applied to each image to remove possible edge effects to enhance the accuracy of the phase correlation approach. The forward Discrete Fourier Transforms (DFT) of the windowed images are denoted as $G_{a}$ and $G_{b}$, for the first and second images, respectively.
+
+\begin{equation}
+G_{a} = F(\text{Image 1}), \quad G_{b} = F(\text{Image 2})
+\label{eq:ch3-dft}
+\end{equation}
+
+The cross-power spectrum $R$ is then computed as the element-wise product of the complex conjugate of $G_{a}$ and $G_{b}$ and then divided by the magnitude of the product.
+
+\begin{equation}
+R = \frac{G_{a}G_{b}^{*}}{\left| G_{a}G_{b}^{*} \right|}
+\label{eq:ch3-cross-power}
+\end{equation}
+
+The inverse DFT is applied to the cross-power spectrum $R$ to obtain the cross-correlation function $r$.
+
+\begin{equation}
+r = F^{-1}(R)
+\label{eq:ch3-inverse-dft}
+\end{equation}
+
+The algorithm then identifies the peak location in the cross-correlation function $r$ by finding the argmax to determine the translational shift and achieves subpixel accuracy by performing a weighted centroid calculation around the peak location using a 5$\times$5 region around the peak and computing the weighted average of the coordinates in the region. The resulting shift in the $x$- and $y$-axes is denoted as $\Delta x$ and $\Delta y$, respectively.
+
+\begin{equation}
+(\Delta x, \Delta y) = \mathrm{weightedCentroid}(\mathrm{argmax}(r))
+\label{eq:ch3-shift}
+\end{equation}
+
+The affine transformation is then applied to align the subsequent image with the previous.
+
+\subsubsection{Homography Transform}
+The homography transform approach creates perspective transformations to align two images together and therefore better accounts for distortions in images than the phase correlation approach, as perspective transformations do not preserve parallelism. This approach generates distinctly recognizable points in a reference image and matches the existing points with those of a subsequent image \cite{bradski_opencv_2000,rublee_orb_2011,hamming_error_1950}. A homography matrix is generated to estimate the perspective transformation and images are then aligned by warping the perspective to match the homography matrix \cite{fischler_random_1981}.
+
+Key points, which are distinctively recognizable points in an image, are identified and descriptors are then computed for both the reference and aligned images using the OpenCV \cite{bradski_opencv_2000} implementation of the ORB \cite{rublee_orb_2011} (Oriented BRIEF) keypoint detector.
+
+\begin{equation}
+\begin{aligned}
+\mathit{keypoints}_{n},\ \mathit{descriptors}_{n} &= \mathrm{orbDetector}(\mathit{image}_{n}) \\
+\mathit{keypoints}_{n+1},\ \mathit{descriptors}_{n+1} &= \mathrm{orbDetector}(\mathit{image}_{n+1})
+\end{aligned}
+\label{eq:ch3-orb}
+\end{equation}
+
+Key points between the two images are matched using a brute force matcher, which compares a feature in one image to all the features of the next image, and the best matches are selected based on Hamming distance \cite{hamming_error_1950}.
+
+\begin{equation}
+\begin{aligned}
+\mathit{matches} &= \mathrm{BFMatcher}(\mathit{descriptors}_{n},\ \mathit{descriptors}_{n+1}) \\
+p_{n},\ p_{n+1} &= \mathrm{correspondingKeypoints}(\mathit{matches})
+\end{aligned}
+\label{eq:ch3-matching}
+\end{equation}
+
+Homography matrices are calculated using the RANSAC method \cite{fischler_random_1981}. Key point matching and homography matrices are used to estimate the perspective transformation between subsequent images and a grid search is performed to identify optimal threshold values for minimizing alignment errors.
+
+\begin{equation}
+\mathit{homography},\ \mathit{mask} = \mathrm{findHomography}(p_{n+1},\ p_{n})
+\label{eq:ch3-homography}
+\end{equation}
+
+The images are then aligned by applying a warp perspective using the previously calculated homography matrix.
+
+\begin{equation}
+\mathit{transformedImage} = \mathrm{warpPerspective}(\mathit{image}_{n+1},\ \mathit{homography})
+\label{eq:ch3-warp}
+\end{equation}
+
+\subsubsection{Combined Approach}
+The combined approach integrates the phase correlation and homography transform methods to align the entire volume scan. A registration is found for each pair of images in a sequence starting with the first, and subsequent scans are registered in a pairwise fashion to the previous scan. To account for the tendency of the homography transform method to over-deform images, we use a threshold to determine which transformation is applied. Whether the unaltered image, affine-transformed alignment, or further-processed alignment is selected for each scan is determined algorithmically. The unaltered image is selected if the maximum absolute value of elements in the homography matrix exceeds a calculated threshold and the phase correlation uncertainty value is below a set threshold. If both thresholds are met, then the affine-transformed alignment is used. If the maximum absolute value of elements in the homography matrix is less than the set threshold, then a perspective transformation is applied instead (Figure~\ref{fig:ch3-pipeline}).
+
+\subsection{Evaluation}
+We compared the proposed method against the phase correlation and homography transform algorithms individually to gauge the performance of the separate methods and to validate the use of the combined approach. These results were then compared with the corresponding values for the combined method. The performance of the individual approaches and the combined algorithm was evaluated using four different metrics: correlation, mutual information, Dice-Sorensen coefficient, and Pairwise Dice coefficient. Wilcoxon signed-rank tests were used to evaluate the statistical significance between the results achieved by our proposed method and each baseline. Bonferroni correction was performed to account for multiple comparisons.
+
+\subsubsection{Pixel Intensity Concordance}
+Correlation and mutual information were selected to evaluate pixel intensity concordance and assess how well information is preserved after image registration. The Pearson correlation coefficient, \emph{r}, was calculated to measure the linear relationship between pixel intensities of two images, with 1 indicating a perfect positive correlation, 0 indicating no correlation, and $-1$ indicating a perfect negative correlation. A perfect correlation would only occur if the consecutive images were the same --- we assume that consecutive scans will contain similar landmarks, which when aligned spatially, would lead to higher correlation values. Therefore, a higher correlation should indicate a better alignment, though a correlation of 1 is not achievable.
+
+To calculate the correlation coefficient \emph{r}, the estimated covariance between the pixel intensities of the two registered scans is divided by the product of the standard deviations of the pixel intensities of the respective images, where $X_{i}$ and $Y_{i}$ are the pixel intensity values at position $i$ in images $X$ and $Y$, respectively, $\mu_{X}$ and $\mu_{Y}$ are the mean pixel intensities of the images, and $n$ is the number of overlapping pixels where both $X_{i}$ and $Y_{i}$ are greater than zero.
+
+\begin{equation}
+r = \frac{\sum_{i=1}^{n}{(X_{i} - \mu_{X})(Y_{i} - \mu_{Y})}}
+         {\sqrt{\sum_{i=1}^{n}{(X_{i} - \mu_{X})}^{2}}\sqrt{\sum_{i=1}^{n}{(Y_{i} - \mu_{Y})}^{2}}}
+\label{eq:ch3-correlation}
+\end{equation}
+
+Mutual information was used to measure the amount of information that knowing the pixel intensity of one image provided about the pixel intensity of the other image, with a value of 0 indicating no mutual information and higher values indicating the degree of mutual information present. Similarly to correlation, a higher value indicates better alignment.
+
+To calculate the mutual information, the sum of the joint probability distributions of pixel intensities in the two registered images are multiplied by the log of the joint probability distribution of pixel intensities divided by the product of the marginal probability distributions of pixel intensities in each image,
+
+\begin{equation}
+I(X;Y) = \sum_{x \in X}{\sum_{y \in Y}{P(x,y)}} \cdot \log\left(\frac{P(x,y)}{P(x) \cdot P(y)}\right)
+\label{eq:ch3-mutual-information}
+\end{equation}
+
+where $P(x,y)$ is the joint probability distribution of $X$ and $Y$, and $P(x)$ and $P(y)$ are the marginal probability distributions of $X$ and $Y$, respectively.
+
+\subsubsection{Alignment Accuracy}
+Dice-Sorensen coefficient and Pairwise Dice coefficient were used to evaluate the alignment between the algorithm and the manual registration. The Dice-Sorensen coefficient was used to measure the spatial overlap between the automatically registered images and the manual registration as performed by the trained reader, providing a quantitative measure of alignment performance.
+
+\begin{equation}
+\mathrm{Dice}(A, B) = \frac{2\,|A \cap B|}{|A| + |B|}
+\label{eq:ch3-dice}
+\end{equation}
+
+The Dice-Sorensen coefficient for images $A$ and $B$ is calculated as twice the number of non-zero overlapping pixels, $|A \cap B|$, between the registered image and the baseline divided by the non-zero cardinalities (total pixel count) of the two sets, $|A|$ and $|B|$, respectively.
+
+While the Dice-Sorensen coefficient compares the overall alignment of two registrations, the Pairwise Dice coefficient is a modified calculation that maintains the offset of the previous scan within a sequence for comparison. Pairwise Dice was used to evaluate the alignment accuracy between consecutive scans in a registered volume scan, providing a quantifiable value of the proposed method's consistency in aligning images across the sequence.
+
+\subsubsection{Metric Comparison on 2D Projections}
+For the subset of volume scans that are shared with the previously reported dataset \cite{stoddard-bennett_three-dimensional_2024}, we compared fiber count and fiber length metrics derived from manual annotations performed by a senior cornea specialist (CB) on 2D projections using CCMetrics v1.1 (University of Manchester, Manchester, UK) of both the proposed automated and manual registration methods. To account for different measurement modalities, fiber length is standardized and evaluated by z-score. For both fiber count and standardized fiber length, we performed a Kruskal-Wallis test to check if the measurement distributions differ across severity group within each registration method. In addition, logistic regression models for fiber count and standardized fiber length were fit after binarizing the classification task as control vs.\ LSCD, and computed AUCs for proposed and manual registration methods were evaluated using DeLong's test.
+
+\section{Results}
+\label{sec:ch3-results}
+
+\subsection{Dataset}
+Ninety-nine IVCM stacks from 63 eyes with LSCD from 51 patients and 23 stacks from 15 normal control eyes from 15 subjects were included in the development dataset. Of the LSCD volume scans, 35 were mild, 38 were moderate, and 26 exhibited severe LSCD (Table~\ref{tab:ch3-demographics-dev}). This dataset is a superset of a previous dataset, containing an additional 3 control, 11 mild, 13 moderate, and 3 severe volume scans \cite{stoddard-bennett_three-dimensional_2024}. Disease stage was determined according to a standard clinical scoring system \cite{aravena_classification_2019}. Volume scans from the control group included patients without any ocular or systemic morbidities and a normal ocular examination. An additional validation dataset from 12 patients (24 eyes) with unilateral, severe LSCD consisted of 325 volume scans taken from the central cornea and four limbal quadrants of the cornea (superior, temporal, inferior, and nasal) without manual registrations (Table~\ref{tab:ch3-demographics-trial}).
+
+\begin{table}[htbp]
+\caption{Demographics and 2D IVCM parameters of volume scans included in the study. BCD: basal cell density; BCVA: best corrected visual acuity; LSCD: limbal stem cell deficiency; SD: standard deviation; SND: sub-basal nerve density.}
+\label{tab:ch3-demographics-dev}
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lccccc}
+\toprule
+ & \multicolumn{4}{c}{LSCD Group} & Control \\
+\cmidrule(lr){2-5}
+ & All & Mild & Moderate & Severe & Group \\
+\midrule
+N volume scans (\%) & 99 & 35 (35.4\%) & 38 (38.4\%) & 26 (26.3\%) & 23 \\
+BCVA, logMAR $\pm$ SD & 0.56 $\pm$ 0.65 & 0.28 $\pm$ 0.53 & 0.78 $\pm$ 0.73 & 0.69 $\pm$ 0.61 & $-0.01 \pm$ 0.07 \\
+BCD $\pm$ SD, cells/mm$^{2}$ & 5649 $\pm$ 2601 & 7631 $\pm$ 1673 & 5708 $\pm$ 1657 & 2719 $\pm$ 1901 & 9689 $\pm$ 527 \\
+SND $\pm$ SD, \textmu m/mm$^{2}$ & 1182 $\pm$ 1515 & 2223 $\pm$ 1417 & 960 $\pm$ 1509 & 59 $\pm$ 159 & 2784 $\pm$ 806 \\
+\makecell[l]{Mean nerve fiber\\number $\pm$ SD} & 6.47 $\pm$ 7.94 & 10.62 $\pm$ 6.11 & 6.56 $\pm$ 9.51 & 0.47 $\pm$ 1.18 & 13.44 $\pm$ 8.54 \\
+\makecell[l]{Mean nerve fiber\\branches $\pm$ SD} & 2.60 $\pm$ 4.85 & 4.63 $\pm$ 4.66 & 2.27 $\pm$ 5.66 & 0 & 7.81 $\pm$ 6.71 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\caption{Demographics and 2D IVCM parameters of the additional clinical trial dataset included in the study.}
+\label{tab:ch3-demographics-trial}
+\centering
+\begin{tabular}{llcc}
+\toprule
+\multicolumn{2}{l}{} & Severe Group & Control Group \\
+\midrule
+\multicolumn{2}{l}{N eyes (\%)} & 12 (50\%) & 12 (50\%) \\
+\multicolumn{2}{l}{BCVA, logMAR $\pm$ SD} & 1.61 $\pm$ 0.54 & $-0.16 \pm$ 0.18 \\
+\midrule
+\multirow{5}{*}{\makecell[l]{BCD $\pm$ SD,\\cells/mm$^{2}$}}
+  & Central   & 1027 $\pm$ 1521 & 9468 $\pm$ 647 \\
+  & Inferior  & 2320 $\pm$ 1828 & 6571 $\pm$ 1325 \\
+  & Superior  & 1632 $\pm$ 1664 & 6607 $\pm$ 1318 \\
+  & Nasal     & 2367 $\pm$ 1683 & 6361 $\pm$ 993 \\
+  & Temporal  & 2567 $\pm$ 2144 & 6352 $\pm$ 1443 \\
+\midrule
+\multirow{5}{*}{\makecell[l]{SND $\pm$ SD,\\\textmu m/mm$^{2}$}}
+  & Central   & 8.5 $\pm$ 36.1 & 1864 $\pm$ 1160 \\
+  & Inferior  & 6.9 $\pm$ 30.2 & 428 $\pm$ 885 \\
+  & Superior  & 0.0 $\pm$ 0.4 & 275 $\pm$ 555 \\
+  & Nasal     & 0 & 126 $\pm$ 501 \\
+  & Temporal  & 0 & 85 $\pm$ 167 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Pixel Intensity Concordance}
+Across the 122 IVCM image sequences, the specified method achieved higher correlation values ($r=0.69$) than the phase correlation ($0.65$, $p<0.001$) and homography transform ($0.63$, $p<0.001$) methods alone (Table~\ref{tab:ch3-metrics}). All three methods had higher values than the manual registration method ($0.60$, $p<0.001$ for all comparisons).
+
+For mutual information, the proposed method achieved higher values ($\mathrm{MI}=0.60$) than the phase correlation ($0.52$, $p<0.001$) and homography transform ($0.52$, $p<0.001$) methods alone (see Table~\ref{tab:ch3-metrics}). All three methods similarly had higher values than the manual registration method ($0.43$, $p<0.001$ for all comparisons).
+
+\begin{table}[htbp]
+\caption{Evaluation metrics for each registration method, comparing manual readers against automated registration (mean across $n=122$ volumes). Dice is not available for manual registration as manual results were used as the comparison baseline. \textbf{Bolded} values are the best result for each metric.}
+\label{tab:ch3-metrics}
+\centering
+\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{2}{c}{Pixel intensity concordance} & \multicolumn{2}{c}{Alignment accuracy (vs.\ Manual)} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+ & \makecell{Correlation\\$\pm$ SD} & \makecell{Mutual Info\\$\pm$ SD} & \makecell{Dice\\$\pm$ SD} & \makecell{Pairwise Dice\\$\pm$ SD} \\
+\midrule
+Manual & 0.60 $\pm$ 0.16 & 0.43 $\pm$ 0.15 & --- & --- \\
+Phase Correlation & 0.65 $\pm$ 0.14 & 0.52 $\pm$ 0.16 & \textbf{0.77 $\pm$ 0.13} & \textbf{0.92 $\pm$ 0.09} \\
+Homography Transform & 0.63 $\pm$ 0.21 & 0.52 $\pm$ 0.20 & 0.73 $\pm$ 0.15 & 0.89 $\pm$ 0.10 \\
+Proposed Method & \textbf{0.69 $\pm$ 0.16} & \textbf{0.60 $\pm$ 0.19} & 0.76 $\pm$ 0.13 & 0.91 $\pm$ 0.09 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Alignment Accuracy}
+Comparing the results of the proposed method to manual registrations, the proposed method did not show a significantly different Dice coefficient ($0.76$) compared to the phase correlation ($0.77$, $p=0.44$) and homography transform ($0.73$, $p=0.12$) methods. The proposed method achieved a Pairwise Dice coefficient ($0.91$) that was lower than that of the phase correlation method ($0.92$, $p<0.001$) but higher than that of the homography transform method ($0.89$, $p<0.001$).
+
+\subsection{Metric Comparison on 2D Projections}
+For fiber counts derived from 2D projections, Kruskal-Wallis tests indicated significant differences across the four severity classifications for both automated and manual registrations, with the measurements on automated registrations achieving a test statistic of 51.36 ($p<0.001$) and measurements on manual registrations achieving a test statistic of 48.66 ($p<0.001$). For standardized fiber length measurements, Kruskal-Wallis tests similarly indicated significant differences across the four severity classifications, with a test statistic of 56.05 ($p<0.001$) for measurements on automated registrations and 53.96 ($p<0.001$) for measurements on manual registrations.
+
+For fiber counts, the logistic regression model on the binarized task achieved an AUC of 0.92 for measurements on our proposed registration and 0.77 for manual registrations. DeLong's test for paired ROC curves indicated that this difference was statistically significant ($p=0.001$). For standardized fiber length measurements, the logistic regression model on the binarized task achieved an AUC of 0.94 for measurements on our proposed registration and 0.81 for manual registrations. DeLong's test indicated that this difference was also statistically significant ($p=0.002$).
+
+Figure~\ref{fig:ch3-fiber-boxplots} illustrates the distribution of fiber count and standardized fiber length measurements, stratified by LSCD severity.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.85\textwidth]{chap3_ivcm_registration/figures/fiber_boxplots.png}
+\caption{Comparison boxplots stratified by disease severity of (a) fiber count and (b) standardized fiber length derived from proposed registration method and manual registration.}
+\label{fig:ch3-fiber-boxplots}
+\end{figure}
+
+\subsection{Qualitative Analysis}
+In a qualitative review of the projection images, the proposed method demonstrated a superior ability to align nerve fibers over other approaches as we observed multiple registration errors, including aliasing, blurring, and incorrect alignments, in the projections generated by all other methods (Figure~\ref{fig:ch3-registration-comparison}). We observed frequent aliasing of nerve fibers in both the phase correlation and homography transform approaches (Figure~\ref{fig:ch3-registration-comparison}a, b), suggesting that neither method alone is adequately suited for the complex nature of these registrations. Case severity also impacts registration artifacts; for example, severe cases have fewer landmarks, which can lead to difficulties for both the reader and automated approaches to correctly register images (Figure~\ref{fig:ch3-registration-comparison}d). Figure~\ref{fig:ch3-projection-comparison} compares 2D projections of three sequential scans aligned without registration, with manual registration, and using the proposed method.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.75\textwidth]{chap3_ivcm_registration/figures/registration_comparison.png}
+\caption{Comparison of 2D registrations generated with manual registration, phase correlation only (affine transformation), homography transform only (perspective transformation), and our combined registration approach for (a) control, (b) mild, (c) moderate (cropped for detail), and (d) severe example cases. Aliasing is present in each of the manually registered projections, particularly noticeable in the mild case (b) in the bottom left corner of all methods except the proposed approach, and the manual registration for the severe case (d).}
+\label{fig:ch3-registration-comparison}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{chap3_ivcm_registration/figures/projection_comparison.png}
+\caption{Comparison of (a) three sequential scans in a z-series and maximum projections for each registration method: (b) no registration, (c) manual registration, and (d) our proposed registration method.}
+\label{fig:ch3-projection-comparison}
+\end{figure}
+
+\subsection{Additional Validation}
+An additional dataset from unilateral, severe LSCD patients without manually registered volume scans was used to evaluate the pixel intensity concordance of the algorithm. Across 325 volume scans, the proposed method achieved a correlation of 0.75, compared to 0.72 for the phase correlation ($p<0.001$) and 0.69 for the homography transform ($p<0.001$) methods (Table~\ref{tab:ch3-validation-correlation}). The proposed method achieved mutual information of 0.76, compared to 0.68 for phase correlation ($p<0.001$) and 0.67 for homography transform ($p<0.001$) methods (Table~\ref{tab:ch3-validation-mi}).
+
+\begin{table}[htbp]
+\caption{Correlation results for automated registration of the additional validation dataset (mean correlation $\pm$ SD). \textbf{Bolded} values are the best result for each comparison.}
+\label{tab:ch3-validation-correlation}
+\centering
+% 8 columns; overruns the 6.5in text block by ~130pt at body size, so scale to fit.
+\setlength{\tabcolsep}{3.5pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llcccccc}
+\toprule
+ & & \makecell{All Cases\\(n=325)} & \makecell{Central\\(n=70)} & \makecell{Superior\\(n=67)} & \makecell{Temporal\\(n=65)} & \makecell{Inferior\\(n=57)} & \makecell{Nasal\\(n=66)} \\
+\midrule
+\multirow{3}{*}{\makecell[l]{All Cases\\(n=325)}}
+  & Phase Correlation & 0.72 $\pm$ 0.14 & 0.69 $\pm$ 0.14 & 0.72 $\pm$ 0.14 & 0.75 $\pm$ 0.13 & 0.72 $\pm$ 0.15 & 0.71 $\pm$ 0.15 \\
+  & Homography Transform & 0.69 $\pm$ 0.17 & 0.68 $\pm$ 0.17 & 0.70 $\pm$ 0.17 & 0.72 $\pm$ 0.16 & 0.69 $\pm$ 0.18 & 0.68 $\pm$ 0.19 \\
+  & Proposed Method & \textbf{0.75 $\pm$ 0.15} & \textbf{0.73 $\pm$ 0.15} & \textbf{0.75 $\pm$ 0.14} & \textbf{0.78 $\pm$ 0.13} & \textbf{0.75 $\pm$ 0.15} & \textbf{0.74 $\pm$ 0.16} \\
+\midrule
+\multirow{3}{*}{\makecell[l]{Severe LSCD\\(n=160)}}
+  & Phase Correlation & 0.73 $\pm$ 0.14 & 0.76 $\pm$ 0.13 & 0.73 $\pm$ 0.13 & 0.75 $\pm$ 0.12 & 0.70 $\pm$ 0.18 & 0.72 $\pm$ 0.15 \\
+  & Homography Transform & 0.71 $\pm$ 0.16 & 0.74 $\pm$ 0.14 & 0.70 $\pm$ 0.17 & 0.73 $\pm$ 0.14 & 0.67 $\pm$ 0.19 & 0.69 $\pm$ 0.18 \\
+  & Proposed Method & \textbf{0.76 $\pm$ 0.15} & \textbf{0.78 $\pm$ 0.13} & \textbf{0.76 $\pm$ 0.14} & \textbf{0.77 $\pm$ 0.13} & \textbf{0.71 $\pm$ 0.19} & \textbf{0.74 $\pm$ 0.16} \\
+\midrule
+\multirow{3}{*}{\makecell[l]{Healthy\\(n=165)}}
+  & Phase Correlation & 0.70 $\pm$ 0.14 & 0.63 $\pm$ 0.16 & 0.71 $\pm$ 0.14 & 0.75 $\pm$ 0.14 & 0.74 $\pm$ 0.13 & 0.70 $\pm$ 0.15 \\
+  & Homography Transform & 0.68 $\pm$ 0.18 & 0.62 $\pm$ 0.19 & 0.70 $\pm$ 0.17 & 0.71 $\pm$ 0.18 & 0.71 $\pm$ 0.17 & 0.66 $\pm$ 0.20 \\
+  & Proposed Method & \textbf{0.74 $\pm$ 0.15} & \textbf{0.66 $\pm$ 0.17} & \textbf{0.74 $\pm$ 0.15} & \textbf{0.79 $\pm$ 0.13} & \textbf{0.78 $\pm$ 0.13} & \textbf{0.73 $\pm$ 0.16} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{table}[htbp]
+\caption{Mutual information results for automated registration of the additional validation dataset (mean mutual information $\pm$ SD). \textbf{Bolded} values are the best result for each comparison.}
+\label{tab:ch3-validation-mi}
+\centering
+% 8 columns; overruns the 6.5in text block by ~130pt at body size, so scale to fit.
+\setlength{\tabcolsep}{3.5pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llcccccc}
+\toprule
+ & & \makecell{All Cases\\(n=325)} & \makecell{Central\\(n=70)} & \makecell{Superior\\(n=67)} & \makecell{Temporal\\(n=65)} & \makecell{Inferior\\(n=57)} & \makecell{Nasal\\(n=66)} \\
+\midrule
+\multirow{3}{*}{\makecell[l]{All Cases\\(n=325)}}
+  & Phase Correlation & 0.68 $\pm$ 0.21 & 0.61 $\pm$ 0.19 & 0.67 $\pm$ 0.20 & 0.73 $\pm$ 0.21 & 0.71 $\pm$ 0.22 & 0.69 $\pm$ 0.21 \\
+  & Homography Transform & 0.67 $\pm$ 0.23 & 0.61 $\pm$ 0.21 & 0.67 $\pm$ 0.24 & 0.72 $\pm$ 0.25 & 0.70 $\pm$ 0.26 & 0.67 $\pm$ 0.25 \\
+  & Proposed Method & \textbf{0.76 $\pm$ 0.23} & \textbf{0.69 $\pm$ 0.21} & \textbf{0.75 $\pm$ 0.23} & \textbf{0.82 $\pm$ 0.23} & \textbf{0.79 $\pm$ 0.25} & \textbf{0.76 $\pm$ 0.24} \\
+\midrule
+\multirow{3}{*}{\makecell[l]{Severe LSCD\\(n=160)}}
+  & Phase Correlation & 0.70 $\pm$ 0.20 & 0.72 $\pm$ 0.21 & 0.69 $\pm$ 0.19 & 0.71 $\pm$ 0.18 & 0.69 $\pm$ 0.23 & 0.68 $\pm$ 0.21 \\
+  & Homography Transform & 0.68 $\pm$ 0.23 & 0.71 $\pm$ 0.23 & 0.67 $\pm$ 0.23 & 0.70 $\pm$ 0.22 & 0.68 $\pm$ 0.26 & 0.66 $\pm$ 0.24 \\
+  & Proposed Method & \textbf{0.77 $\pm$ 0.23} & \textbf{0.81 $\pm$ 0.23} & \textbf{0.76 $\pm$ 0.22} & \textbf{0.78 $\pm$ 0.20} & \textbf{0.75 $\pm$ 0.26} & \textbf{0.74 $\pm$ 0.23} \\
+\midrule
+\multirow{3}{*}{\makecell[l]{Healthy\\(n=165)}}
+  & Phase Correlation & 0.66 $\pm$ 0.21 & 0.49 $\pm$ 0.16 & 0.66 $\pm$ 0.22 & 0.75 $\pm$ 0.24 & 0.73 $\pm$ 0.22 & 0.69 $\pm$ 0.21 \\
+  & Homography Transform & 0.66 $\pm$ 0.24 & 0.51 $\pm$ 0.18 & 0.67 $\pm$ 0.24 & 0.74 $\pm$ 0.28 & 0.73 $\pm$ 0.26 & 0.67 $\pm$ 0.26 \\
+  & Proposed Method & \textbf{0.75 $\pm$ 0.24} & \textbf{0.56 $\pm$ 0.19} & \textbf{0.74 $\pm$ 0.24} & \textbf{0.85 $\pm$ 0.26} & \textbf{0.82 $\pm$ 0.24} & \textbf{0.78 $\pm$ 0.25} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\section{Discussion}
+\label{sec:ch3-discussion}
+The current study presents a novel approach for reconstructing 3D IVCM volumes from scan sequences through image registration. While other automated approaches exist for registering IVCM images from different depths, these methods generally require additional hardware for eye tracking or reducing eye movement \cite{allgeier_3d_2018,bohn_cellular_2018}. Prior research by Lagali et al.\ demonstrated a phase correlation-based method of creating wide mosaics of the nerve plexus, which enables a broader view of the nerve plexus using a series of scans taken at the same depth while accounting for axial fluctuation \cite{lagali_wide-field_2018}. Scarpa et al.\ explored confocal microscopy image registration with additional sensor hardware, applying only a phase correlation approach with rigid transformations \cite{scarpa_vivo_2007}. 3D image registration is being explored in other ophthalmic imaging techniques as well, such as optical coherence tomography (OCT) which faces similar challenges in deterioration of image quality caused by motion artifacts \cite{tian_optimal_2022,tse_generalized_2024}. Our current study aims to demonstrate a non-affine method of registering IVCM volume scans with individual scans of variable depth, which can provide a better visualization of the corneal microstructure using existing scans.
+
+Many of these prior studies explore phase correlation as part of an image registration pipeline \cite{allgeier_image_2011,allgeier_3d_2018,lagali_wide-field_2018}. This method estimates the offset between two similar images but only allows for rigid transformations to make corrections \cite{foroosh_extension_2002}. Keypoint matching identifies shared regions of interest (ROIs) between two images, which can serve as fixed locations to track between sequential images to determine shifts. Another commonly employed approach for image registration is the homograph transform. A homography matrix is a computation used to align images based on keypoints using perspective transformation rather than affine transformations, which is generally a more robust approach but also more computationally intensive.
+
+Aliasing is a common occurrence in the manually registered IVCM volumes in the dataset, which becomes more obvious when viewing the registered volume scan as a 2D projection. These slight misalignments present as artifacts like the aliasing of nerve fibers and cell boundaries in the 2D projection, which is visible in the manual registration shown in Figure~\ref{fig:ch3-registration-comparison}a. This trend is due to the limited nature of rigid transformations used in the manual registration process. While manual registration can align a local area, distant areas may become offset because rigid transformations cannot address all distortions in an image. In other more challenging cases where the algorithm outperformed manual registration, it appears that some manually registered volume scans were misaligned, as in Figure~\ref{fig:ch3-registration-comparison}d. While the algorithm computationally matches thousands of key points to each other, manual image registration requires a skilled reader to correctly identify far fewer key points, particularly when significant movement occurs between images. More severe cases are also more difficult to align manually due to the reduced number of key points visible to the human eye such as nerve fibers and other landmarks. When a misalignment occurs, the errors propagate through the remainder of the volume scan and can negatively affect the accuracy of biomarker quantification. Non-rigid registrations also allow for more flexibility in aligning subsequent scans as they better reflect motion between scans. This demonstrates the utility of an automated registration method because more severe cases of the disease have fewer visible nerve fibers for readers to use as key points, making registration more challenging.
+
+The proposed method combining affine and perspective transformations is able to more accurately align nerve fibers. The ablation study demonstrates that the combined method achieved higher correlation and mutual information than either the phase correlation or homography transform approaches alone. This is likely due to how the combined method can more comprehensively account for image distortions. While affine transformations can handle simple distortions, perspective transformations are more suitable for handling changes in viewpoint and depth. Affine transformations preserve parallelism but perspective transformations do not. By combining both methods, we can selectively apply the appropriate methods depending on the degree of deformation in an automated fashion.
+
+In evaluating the performance of our proposed method, we use the Dice-Sorensen coefficient and a Pairwise Dice coefficient. Both of these metrics use the manually-registered images as a baseline for comparison. The higher values of the alignment accuracy metrics for the phase correlation approach relative to our proposed method suggest that the phase correlation approach is more accurately replicating the manual registration method. Employing homography transform makes the resulting registrations from our proposed method further from the manual registration, though based on the correlation values, the resulting transformations appear to be better.
+
+In comparing the metrics derived from our proposed automated method with those from manually registered volumes, measurements performed on registrations using the proposed method indicate significantly improved discriminatory ability between control and LSCD cases when using either fiber count or standardized fiber length.
+
+Additional work includes generating 3D volume reconstructions based on the registered volume scans and continuing the development of tools for automated identification and quantification of biomarkers used in disease diagnosis and staging, such as sub-basal nerve and basal cell features. Further studies may focus on investigating the clinical utility of 3D volumes and exploring the association of biomarkers from multiscan projections with disease stage or clinical outcome.
+
+We created an algorithm for aligning IVCM images that achieves high performance and potentially outperforms baseline and manual registration methods. Our method enables faster clinical diagnosis turnaround and eliminates the risk of interrater variability seen in manual image registration. This method can be integrated into an end-to-end diagnosis pipeline or as part of a larger multimodal model in the future.

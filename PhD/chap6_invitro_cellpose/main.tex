@@ -1,4 +1,139 @@
-\chapter{A Novel Pipeline for Adapting Cellpose for Segmentation and Quantification of Cultivated Limbal Stem Cells}
+\chapter{A Novel Pipeline for Adapting Cellpose for Segmentation and Quantification of
+Cultivated Limbal Stem Cells}
 \label{ch:invitro_cellpose}
 
-\replace{Add text here}
+\section{Introduction}
+\label{sec:ch6-introduction}
+Limbal stem cells are adult stem cells located at the limbus, the junction between the cornea and sclera, which help maintain the continuous renewal and wound healing of the corneal epithelium \cite{tseng_concept_1989}. Limbal stem cell deficiency (LSCD) is a progressive corneal disease that impacts the self-renewal and proliferation of limbal stem cells (LSCs) and compromises corneal epithelial homeostasis \cite{tseng_concept_1989}. Without self-renewal, conjunctival epithelial cells invade the corneal surface, defining LSCD \cite{deng_global_2019}. If left untreated, this corneal disease often results in serious visual morbidity, with clinical symptoms including ocular pain, irritation, burning, vision loss, and eventual blindness \cite{kate_review_2022}.
+
+Cultivated limbal epithelial stem cells (cLSCs) are being studied in a Phase I clinical trial as a potential treatment for LSCD \cite{burman_cultivated_2008,deng_global_2020}. For patients with unilateral, severe cases of LSCD, autologous limbal stem cell transplants use grafts collected from the patient's contralateral healthy eye, which are expanded ex vivo and transplanted onto the affected eye \cite{bonnet_ocular_2023,gonzalez_comparative_2017}. Cell density of the cLSC graft, which indicates limbal epithelial sheet compactness, is assessed to determine stem cell content through in-process controls and final release testing. Higher cell densities have been observed to correlate with higher progenitor cell content. Prior work has described imaging-based cell quantification metrics and introduced a cell counting protocol, which is largely manual. Manual cell counting relies on trained annotators to identify individual cells within a selected portion of a larger microscopy image of a graft, which becomes a time-consuming procedure when processing a large number of images and introduces interrater variability. A prior approach to estimate cell densities in the same domain relied on adaptive thresholding to binarize images to separate cell boundaries, and then applied a linear correction to match the cell densities in the data distribution (Chapter~\ref{ch:invitro_imagej}) \cite{bradley_adaptive_2007}. Cell counts derived from this method are correlated with manual counts, but segmentations do not precisely reflect actual cell morphology and are less extensible for downstream tasks.
+
+Our proposed model is fine-tuned on Cellpose cyto3, a state-of-the-art generalist cell segmentation model \cite{stringer_cellpose3_2025}. While Cellpose has had integrated fine-tuning functionality since Cellpose 2, this requires manually segmented cell contours, which creates a high overhead especially for busy wet lab environments \cite{pachitariu_cellpose_2022}. We propose a method of adapting Cellpose to enable model fine-tuning using a pre-existing dataset of minimally annotated images. Beginning with just point annotations marking the approximate location of individual cells, our pipeline fine-tunes a pretrained Cellpose model using iteratively refined masks, enabling whole cell segmentations from points-based annotations.
+
+We additionally introduce an ImageJ \cite{abramoff_image_2004} plugin that enables cell segmentation with local inference, enabling faster clinical research workflows and eliminating the risk of interrater variability with a model validated through a reader study, while still allowing for manual confirmation and adjustment. Cell segmentations enable future downstream analysis, including the development of additional imaging biomarkers based on cell morphology that were previously impossible with point-based annotations alone.
+
+\section{Methods}
+\label{sec:ch6-methods}
+
+\subsection{Dataset}
+This study was exempted by the \replace{[IRB protocol number]} IRB. Human sclerocorneal tissues were obtained from eye banks and handled in accordance with the tenets of the Declaration of Helsinki. LSCs were cultivated by using $\sim$2 mm $\times$ 2 mm limbal explants placed on denuded amniotic membrane (AM) in modified Supplemental Hormonal Epithelial Medium (SHEM) \cite{gonzalez_comparative_2017}. The age of donors was $\le$ 75 years old, death-to-preservation time was up to 17 hours, and death-to-experiment was no more than 7 days. The dataset consists of 1,241 images (1176 $\times$ 882 \textmu m) taken at 10X magnification using a Leica DM IL LED Fluo inverted laboratory microscope (Leica Microsystems GmbH, Germany) with an attached SPOT CMOS camera (Diagnostic Instruments, Inc) from four proximal and four peripheral regions of cLSC outgrowths. The images are derived from 16 complete qualification experiments, comprising 47 donors and 158 replicates. The training set included 1,003 images (80.8\%), and 238 images (19.2\%) were reserved for evaluation. For each image, a trained reader uses ImageJ software to manually select a 200 $\times$ 200 \textmu m (272 $\times$ 272 px, approx. 0.74 \textmu m/px) inset and places point annotations that mark the presence of a cell, roughly coinciding with cell centroids.
+
+\subsection{Cellpose}
+Cellpose is a U-Net-based cell segmentation model \cite{stringer_cellpose_2021}. Its innovations lie primarily in its large training dataset, consisting of a vast amount of manually segmented cellular images from various imaging domains, and its relatively lightweight U-Net architecture used to predict vector flows, an intermediate representation of segmentations with gradients pointing toward the center of each predicted cell. These vector flows are iterated at every pixel in parallel with gradient tracking to reproduce segmentation masks. Cellpose 2 introduced a human-in-the-loop approach to allow end users to fine-tune pre-trained models locally \cite{pachitariu_cellpose_2022}. Cellpose 3 was first released in 2025 and introduces several integrated image reconstruction techniques and updated base models \cite{stringer_cellpose3_2025}.
+
+\subsection{Mask Generation Pipeline and Fine-tuning}
+To create training masks from imprecise point ROI annotations, we introduce a pipeline to iteratively fine-tune the pre-trained Cellpose cyto3 cytoplasm segmentation model. Beginning with cropped microscopy image insets with annotated points, we convert images to grayscale, perform contrast-limited adaptive histogram equalization (CLAHE) \cite{pizer_contrast-limited_1990}, and create circle-shaped pseudolabels approximating a cell for each manually-annotated point. We fine-tune the base Cellpose cyto3 model according to default hyperparameters reported in the Cellpose 2 paper using these pseudolabels as initial masks \cite{pachitariu_cellpose_2022}. This fine-tuned model is then used to generate training masks for subsequent fine-tuning passes, effectively using sparse point labels to clean up dense model predictions at each step.
+
+The new masks are postprocessed by matching contours with manually annotated ROIs, and any masks containing more than one ROI are split into separate masks. Any Cellpose-generated masks without matching ROIs are removed. The resulting training mask is carried forward for subsequent fine-tuning passes. In essence, mask instances that match a manually-annotated point keep the network's predicted geometry after splitting any merges and discarding false positives, and annotated points without a matching predicted mask get a synthetic, Voronoi-bounded \cite{bock_generalized_2010} circular placeholder for the next pass (see Figure~\ref{fig:ch6-pipeline}).
+
+For each subsequent fine-tuning pass, we reinitialize from the same base pretrained model rather than warm-starting from the previous pass's weights to avoid biasing the model on the previously used images. We can repeat this process iteratively, such that the final training set used for the output model uses iteratively refined masks that more closely reflect true cell geometry.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{chap6_invitro_cellpose/figures/invitro_pipeline.png}
+\caption{Illustration of the proposed Cellpose mask generation finetuning pipeline.}
+\label{fig:ch6-pipeline}
+\end{figure}
+
+\subsection{Expanded Field-of-View Inference and Edge Correction}
+The 200 $\times$ 200 \textmu m microscopy images in our dataset are insets selected from larger microscopy images for quantification purposes according to a standard operating procedure. Because cells near the inset boundary may be truncated, annotators typically select two edges of the inset to avoid over-counting partial cells. The masks generated on these expanded insets are postprocessed to mimic the edge avoidance in the manual annotation protocol. Cells straddling the border between the original 200 $\times$ 200 \textmu m inset and the expanded field-of-view are filtered by an adjustable proportion parameter corresponding to the proportion of the cell that is located within the bounds of the original inset relative to the size of the whole cell.
+
+\subsection{Plugin}
+A plugin for the Fiji distribution \cite{schindelin_fiji_2012} of ImageJ image processing software \cite{abramoff_image_2004} was developed to enable the cell segmentation model to run locally with existing wet lab workflows. Written in Jython, an implementation of Python 2 without C extensions that runs on the Java virtual machine, the plugin provides a user interface to adjust Cellpose parameters. An optional parameter to use an expanded field-of-view allows for a better representation of cell morphology along the borders to improve segmentation performance. After the user selects a region of interest to segment, the ImageJ plugin calls a Python inference sidecar running in a Python 3 Conda environment, which initializes the fine-tuned Cellpose model and returns the segmented cell contours. The plugin displays segmented cells in an ImageJ overlay and calculates cell density for the selected region (see Figure~\ref{fig:ch6-imagej}). The user is able to further refine output cell counts by adding or removing cells and recalculating cell density. The plugin additionally enables segmentation across a whole 1176 $\times$ 882 \textmu m microscopy image, which is impractical manually, providing a better representation of cell density. We then use a sliding window to calculate cell densities across the image. The ImageJ plugin presents the user with pre-selected insets corresponding to the first and third quartiles and median cell density. Source code for the ImageJ plugin and model weights are available on GitHub and from an ImageJ update site.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{chap6_invitro_cellpose/figures/ImageJ_Screenshot.png}
+\caption{Screenshot of ImageJ cell segmentation plugin with two selected regions of interest and output segmentations.}
+\label{fig:ch6-imagej}
+\end{figure}
+
+\subsection{Evaluation}
+Quantitative evaluation compared the manual cell counts to the base Cellpose cyto3 and fine-tuned Cellpose models' automated cell counts with default parameters after postprocessing. Linear regression was performed to compare automated and manual cell counts and percent error was calculated on the output from the test set.
+
+Additionally, a masked reader study was conducted on a random subsample of 100 insets from the evaluation set. As a qualitative evaluation of our automated cell counting process, three trained readers compared our proposed model's automated output to the manually annotated cells in the test set. For each image segmented with the fine-tuned Cellpose model, centroids were first calculated for each mask and then subsequently jittered to mimic the imprecise nature of the manual annotations. For the reader study, manually-annotated and Cellpose-annotated images were randomized for each comparison in a survey format, and readers were instructed to select the image that most accurately depicted the true cell locations.
+
+\section{Results}
+\label{sec:ch6-results}
+
+\subsection{Quantitative Results}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{chap6_invitro_cellpose/figures/invitro_scatter.png}
+\caption{Scatterplot and Bland-Altman plots visualizing the cell count agreement between finetuned and baseline Cellpose cyto3 models vs.\ manual annotations.}
+\label{fig:ch6-scatter}
+\end{figure}
+
+% Caption in the source read "272x272 $\mu m$", but the Methods define the inset as
+% 200x200 um = 272x272 px. Corrected to px.
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{chap6_invitro_cellpose/figures/comparison_plot.png}
+\caption{Comparison of manually annotated 272 $\times$ 272 px inset with cell segmentations from base Cellpose cyto3 model and finetuned Cellpose model with post-processed edges.}
+\label{fig:ch6-comparison}
+\end{figure}
+
+Cell counts derived from the fine-tuned Cellpose segmentation pipeline and baseline Cellpose cyto3 model were compared against manual counts across the 238 images of the test set (see Figures~\ref{fig:ch6-scatter} and~\ref{fig:ch6-comparison}). Cell counts from our proposed fine-tuned Cellpose pipeline were moderately correlated with manual counts (Pearson $r=0.64$, $R^2=0.391$, $p<0.001$) while base Cellpose cyto3 counts were not correlated (Pearson $r=0.00$, $R^2=0.00$, $p=0.99$). With our fine-tuned model, 42\% of images fell within 10\% of the manual count, and 64\% fell within 20\%.
+
+The finetuned pipeline improved substantially over the base Cellpose model: mean absolute error (MAE) decreased from 108.2 to 22.5 cells per image, corresponding to a mean average percent error (MAPE) decrease from 79.4\% to 19.5\%. The systemic undercount present in the base model (mean bias $-108.2$ cells) was largely corrected by the finetuned pipeline (mean bias $+5.3$ cells). Bland-Altman analysis additionally revealed 95\% limits of agreement ranging from $-51.5$ to $+62.1$ for our pipeline compared to the baseline of $-198.4$ to $-18.1$.
+
+\subsection{Qualitative Results}
+While fine-tuning improves the base model's performance, there remain large differences in cell count. To determine whether these differences are due to model error or manual cell counting variations, we conducted a masked reader study. With three readers evaluating 100 pairs of images, the readers preferred our model's cell annotations over manual labels in 64.7\% of cases, on average (see Table~\ref{tab:ch6-reader-study}). In 29.5\% of cases on average, the readers indicated that manual annotations and annotations from our proposed approach were about the same. Readers preferred manual annotations in only 15.7\% of comparisons on average. Between the three readers, the pairwise Cohen's kappa was 0.38, 0.21, and 0.17.
+
+\begin{table}[htbp]
+\centering
+\caption{Masked reader study results ($n = 100$).}
+\label{tab:ch6-reader-study}
+{\renewcommand{\arraystretch}{1}%
+\setlength{\tabcolsep}{4pt}%
+\begin{tabular}{l|c|c|c|c|c|c|c|c|c}
+  \hline
+   & \multicolumn{3}{c|}{Reader 1} & \multicolumn{3}{c|}{Reader 2} & \multicolumn{3}{c}{Reader 3} \\
+  \hline
+  Cellpose Better
+    & \multicolumn{2}{c|}{\makecell{63}}
+    & \multirow[c]{3}{*}{\makecell{72}}
+    & \multicolumn{2}{c|}{\makecell{70}}
+    & \multirow[c]{3}{*}{\makecell{86}}
+    & \multicolumn{2}{c|}{\makecell{61}}
+    & \multirow[c]{3}{*}{\makecell{95}} \\
+  \cline{1-3}\cline{5-6}\cline{8-9}
+  Both Good
+    & \makecell{6}
+    & \multirow[c]{2}{*}{\makecell{9}}
+    &
+    & \makecell{10}
+    & \multirow[c]{2}{*}{\makecell{16}}
+    &
+    & \makecell{32}
+    & \multirow[c]{2}{*}{\makecell{34}}
+    & \\
+  \cline{1-2}\cline{5-5}\cline{8-8}
+  Both Bad
+    & \makecell{3} & & &
+      \makecell{6} & & &
+      \makecell{2} & & \\
+  \hline
+  Manual Better
+    & \multicolumn{3}{c|}{\makecell{28}}
+    & \multicolumn{3}{c|}{\makecell{14}}
+    & \multicolumn{3}{c}{\makecell{5}} \\
+  \hline
+\end{tabular}
+}
+\end{table}
+
+\section{Discussion and Conclusions}
+\label{sec:ch6-discussion}
+This current study presents an iterative pipeline for fine-tuning Cellpose using imprecise point ROI labels. While Cellpose is a powerful platform for simple cell segmentation tasks, zero-shot segmentation performance appears to suffer in out-of-distribution images of densely packed cells, such as our cell culture images. Moreover, Cellpose fine-tuning typically requires manually segmented cells as training masks, introducing additional resource overhead. For images with unclear cell boundaries, manual segmentation is nontrivial and requires a substantial time commitment. High interrater variability further complicates the task of producing accurate manual labels. Our pipeline enables fine-tuning with preexisting clinical research data without further intervention by a trained annotator. We additionally introduce an ImageJ plugin to integrate our fine-tuned model with existing cell quantification workflows.
+
+% The source manuscript reported r=0.67 here but r=0.64 in both the abstract and the
+% Results section. Set to 0.64 for internal consistency -- confirm against the analysis.
+When evaluating on cell counts, our fine-tuned model achieves a Pearson correlation of 0.64, indicating a moderate correlation between our method and the existing annotations. Comparing cell counts alone is not an ideal evaluation, as we would not expect a perfect correlation with imprecise manual annotations made by multiple annotators. In the reader study, our cell segmentations are postprocessed to mimic the manual counting protocol by avoiding cells on two edges, such that our fine-tuned model output is not immediately obvious. In the ImageJ plugin, this postprocessing is an adjustable parameter. In the masked reader study, the three readers preferred our model's annotations 64.7\% of the time, on average, compared to the manual annotations 15.7\% of the time. While all three readers preferred the finetuned model's annotations the majority of the time, the readers did not consistently choose the same images in which they considered the Cellpose model better, which is reflected in the slight to fair Cohen's kappa measures (0.38, 0.21, and 0.17) for inter-reader agreement \cite{landis_measurement_1977}. This result suggests that while our model is generally as good as or better than the manual annotations, the two methods are relatively indistinguishable.
+
+We are able to achieve similar performance to a manual annotator for cell counts, and we additionally generate segmented cell masks while minimizing disruptions to existing workflows. The addition of cell segmentation will enable further downstream tasks, such as identifying new imaging biomarkers for gauging cell quality, and allow for better explainability due to added detail. This pipeline is integrated with an ImageJ plugin for making use of these models in clinical workflows in resource-constrained environments.
+
+While our model is trained from data from a single institution, it introduces several methods to enable task-specific Cellpose finetuning with relatively low overhead and demonstrates the feasibility of integrating these tools seamlessly into existing workflows. We chose to finetune the Cellpose cyto3 model over newer versions of Cellpose which incorporate the image encoders of the SAM architecture to directly predict the vector flow fields \cite{pachitariu_cellpose-sam_2025}. Although segmentation performance is possibly improved, Cellpose SAM models are far larger and slower to run on workstations without discrete graphics cards, a significant limitation we must account for when developing tools for use in clinical research settings.
+
+This work presents a novel pipeline to iteratively finetune a segmentation model for out-of-distribution tasks, and we present an extensible pipeline for finetuning Cellpose with imprecise point-level annotations. Future directions include evaluation of our finetuned model against additional cell segmentation models and applying these methods to enable cell segmentation in other niche, data-limited imaging modalities such as in vivo confocal microscopy (Chapter~\ref{ch:ivcm_registration}) \cite{deng_characterization_2012}.

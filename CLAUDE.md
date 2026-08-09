@@ -15,9 +15,16 @@ cd PhD && latexmk -pdf main.tex
 
 - **Must run from inside `PhD/`.** Every path in `main.tex` (`aux_files/macros`,
   `chap3_ivcm_registration/main`, figure paths) is relative to that directory.
-- Engine is **pdfLaTeX + BibTeX** (not biber). After any citation change, run
-  `latexmk -pdf` twice so BibTeX resolves — a single pass leaves `[?]` in the PDF.
+- Engine is **pdfLaTeX + biber** (not BibTeX). `latexmk` detects the `.bcf` and runs
+  biber itself, so one `latexmk -pdf` resolves citations — no second pass needed.
 - `latexmk -c` cleans aux files. Never hand-edit `.aux`, `.bbl`, `.lof`, or `.toc`.
+- `latexmk` caches which bibliography rule to use in `main.fdb_latexmk`. If you ever see
+  `Package biblatex Error: File 'main.bbl' not created by biblatex`, that cache is stale
+  and latexmk is running BibTeX — full-clean and rebuild:
+
+  ```bash
+  cd PhD && latexmk -C && rm -f main.bbl main.bcf main.run.xml main.fdb_latexmk && latexmk -pdf main.tex
+  ```
 - To iterate on one chapter quickly, add `\includeonly{chap4_invitro_imagej/main}` to
   `main.tex` — but **remove it before committing.** It silently truncates the PDF and
   wipes the ToC/LoF entries for every other chapter.
@@ -33,6 +40,11 @@ grep -niE 'undefined|multiply.defined|LaTeX Warning' PhD/main.log
 ## Overleaf sync
 
 - Overleaf's main document must stay `PhD/main.tex`; compiler pdfLaTeX.
+- **Overleaf must run biber.** It normally auto-detects biblatex and does this with no
+  setting change (the compiler stays pdfLaTeX). `PhD/main.bbl` is gitignored, so Overleaf
+  cannot fall back on a committed one — if biber doesn't run there, every citation
+  renders `[?]`. Verify this on the first push after any bibliography-toolchain change;
+  if it fails, set Menu → Compiler dependencies to biber explicitly.
 - **`git pull` before editing.** Overleaf commits straight to `main`, so editing a stale
   tree produces conflicts in `.tex` files.
 - Never commit an unresolved conflict marker inside a `.tex` file — Overleaf fails to
@@ -121,8 +133,26 @@ Never hard-type a figure or table number in prose — always `Figure~\ref{...}`.
 
 ## Citations
 
-Single bibliography: `PhD/aux_files/ref.bib`, BibTeX + `natbib`, style `unsrtnat`
-(numbered, order of appearance). Cite with `\cite{}` / `\citep{}` / `\citet{}`.
+Single bibliography: `PhD/aux_files/ref.bib`, **biblatex + biber**, `style=numeric`
+with `sorting=none` (numbered, order of appearance). Declared in `main.tex`:
+
+```latex
+\usepackage{csquotes}
+\usepackage[backend=biber,style=numeric,sorting=none,giveninits=true,maxbibnames=99]{biblatex}
+\addbibresource{aux_files/ref.bib}
+```
+
+- Cite with `\cite{}`. biblatex also offers `\parencite`, `\textcite`, `\autocite`, and
+  `\cite[p.~7]{key}` for locators. `natbib`'s `\citep`/`\citet` are **not** available —
+  the compatibility option is deliberately off, so don't reach for them.
+- The list is emitted by a single `\printbibliography[heading=bibintoc,...]` at the end
+  of `main.tex`. That one command produces both the chapter heading and its ToC entry.
+  **Never pair it with a manual `\chapter*{Bibliography}` or `\addcontentsline`** — that
+  produces two "Bibliography" pages, the first one empty, with the ToC pointing at the
+  empty one. This exact bug was in the repo and has been fixed.
+- To change how references look, change `style=` only — `ieee`, `nature`, `science`,
+  `apa`, `authoryear`, and `numeric-comp` are all installed. No `.bst` editing.
+- `maxbibnames=99` is deliberate: it prevents "et al." truncation in the reference list.
 
 - **Zotero is the source of truth.** Add references by exporting BibTeX from Zotero
   rather than hand-typing them. Zotero needs its local API on (Settings → Advanced →
@@ -146,6 +176,10 @@ Single bibliography: `PhD/aux_files/ref.bib`, BibTeX + `natbib`, style `unsrtnat
   thresholding, Fiji/Schindelin, Aravena, Chan.
 - Trim Zotero's `abstract`, `keywords`, `copyright`, `language`, and `urldate` fields on
   export. Keep `doi` and `url`.
+- Zotero's plain **BibTeX** export is still fine — biblatex reads `journal`/`year` through
+  its compatibility layer, and all 48 current entries came in that way. Zotero's
+  **BibLaTeX** export (native `journaltitle`/`date`) is also accepted. Don't mix
+  conventions within a single entry.
 - Never leave a hand-formatted reference list or an inline `thebibliography` in a
   chapter.
 
@@ -199,12 +233,16 @@ the IRB number reads `[Anonymized]`.
 
 ## Template gotchas
 
-- `macros.sty` loads `cite` while `main.tex` loads `natbib`; they conflict. `cite` has
-  been removed — don't reintroduce it.
+- Never load `cite`, `natbib`, or `bibtex`-era style packages — all three conflict with
+  `biblatex`. `cite` was removed from `macros.sty` for this reason; don't reintroduce it.
+- `biblatex` must be loaded **after** `hyperref`. `hyperref` comes from `macros.sty`
+  (line 24), which `main.tex` pulls in before the `biblatex` line, so the current order
+  is correct — preserve it if you reshuffle the preamble.
 - `subcaption` was commented out in `macros.sty` and is now enabled.
 - `algorithm`/`algorithmic` are loaded but unused. `algorithmic` is deprecated — if you
   need pseudocode, switch to `algpseudocode` in `macros.sty`.
 - `PhD/main.pdf` is tracked in git, so every local rebuild shows up in `git status`.
   Expected; leave it or commit it deliberately.
-- The bibliography prints nothing and warns `Empty 'thebibliography' environment` while
-  no chapter cites anything. That resolves as chapters land.
+- 47 of the 48 entries in `ref.bib` are currently cited. With `sorting=none`, an entry is
+  numbered only when first cited, so adding a citation renumbers everything after it —
+  never quote a reference number in prose.
